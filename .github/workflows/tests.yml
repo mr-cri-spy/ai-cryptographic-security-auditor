@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
     branches: [main]
 
@@ -14,10 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Fetch the branch ref rather than a commit SHA that this runner
-          # may not be able to resolve immediately after a contents-API push.
-          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
