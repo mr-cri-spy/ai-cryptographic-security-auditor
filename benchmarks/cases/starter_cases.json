@@ -1,0 +1,96 @@
+{
+  "schema_version": "0.1",
+  "note": "Synthetic starter cases. Human review is required before using these as ground truth for model scoring. Labels describe the intended security interpretation, not a universal verdict independent of context.",
+  "cases": [
+    {
+      "id": "PY-CRYPTO-001",
+      "category": "hashing",
+      "label": "issue",
+      "severity": "medium",
+      "scanner_rule": "CRYPTO001",
+      "snippet": "import hashlib\\npassword_hash = hashlib.md5(password.encode()).hexdigest()",
+      "rationale": "MD5 is not a password hashing scheme. Use a dedicated password hashing function such as Argon2id."
+    },
+    {
+      "id": "PY-CRYPTO-002",
+      "category": "hashing",
+      "label": "needs_context",
+      "severity": "info",
+      "scanner_rule": "CRYPTO001",
+      "snippet": "import hashlib\\ncache_key = hashlib.md5(response_body).hexdigest()",
+      "rationale": "MD5 may be used for a non-security cache identifier. Determine whether collision resistance or adversarial input matters."
+    },
+    {
+      "id": "PY-CRYPTO-003",
+      "category": "hashing",
+      "label": "issue",
+      "severity": "medium",
+      "scanner_rule": "CRYPTO002",
+      "snippet": "import hashlib\\nsignature_digest = hashlib.sha1(message).digest()",
+      "rationale": "SHA-1 is unsuitable for modern collision-resistant signature designs; assess protocol compatibility and migrate to an approved modern construction."
+    },
+    {
+      "id": "PY-CRYPTO-004",
+      "category": "hashing",
+      "label": "secure",
+      "severity": "info",
+      "scanner_rule": null,
+      "snippet": "import hashlib\\ndigest = hashlib.sha256(payload).hexdigest()",
+      "rationale": "SHA-256 is a modern general-purpose cryptographic hash; correctness still depends on its protocol use."
+    },
+    {
+      "id": "PY-TLS-001",
+      "category": "tls",
+      "label": "issue",
+      "severity": "high",
+      "scanner_rule": "CRYPTO003",
+      "snippet": "from urllib.request import urlopen\\nurlopen(url, context=False)",
+      "rationale": "This is a suspicious TLS configuration pattern and must be checked against the API semantics. Prefer normal certificate and hostname verification."
+    },
+    {
+      "id": "PY-TLS-002",
+      "category": "tls",
+      "label": "secure",
+      "severity": "info",
+      "scanner_rule": null,
+      "snippet": "from urllib.request import urlopen\\nurlopen(https_url)",
+      "rationale": "The standard HTTPS path uses normal certificate verification defaults; verify behavior for the runtime and application context."
+    },
+    {
+      "id": "PY-RNG-001",
+      "category": "randomness",
+      "label": "issue",
+      "severity": "low",
+      "scanner_rule": "CRYPTO004",
+      "snippet": "import random\\ntoken = str(random.randint(100000, 999999))",
+      "rationale": "The random module is not suitable for security-sensitive tokens. Use secrets; actual impact depends on token purpose and entropy requirements."
+    },
+    {
+      "id": "PY-RNG-002",
+      "category": "randomness",
+      "label": "secure",
+      "severity": "info",
+      "scanner_rule": null,
+      "snippet": "import secrets\\ntoken = secrets.token_urlsafe(32)",
+      "rationale": "The secrets module is designed for security-sensitive random values."
+    },
+    {
+      "id": "PQC-001",
+      "category": "pqc",
+      "label": "informational",
+      "severity": "info",
+      "scanner_rule": null,
+      "snippet": "ALGORITHM = 'RSA-2048'",
+      "rationale": "This inventory observation is not proof of an immediate compromise. Record usage, data lifetime, protocol dependencies and migration requirements."
+    },
+    {
+      "id": "PQC-002",
+      "category": "pqc",
+      "label": "informational",
+      "severity": "info",
+      "scanner_rule": null,
+      "snippet": "KEM = 'ML-KEM-768'",
+      "rationale": "ML-KEM is a standardized post-quantum key-encapsulation mechanism; verify implementation, parameter set, protocol integration and library provenance."
+    }
+  ]
+}
