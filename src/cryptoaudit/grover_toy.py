@@ -23,15 +23,25 @@ class GroverResult:
     amplitudes: tuple[float, ...]
 
     @property
+    def measurement_probabilities(self) -> tuple[float, ...]:
+        """Return the ideal probability of measuring each computational basis state."""
+        return tuple(amplitude * amplitude for amplitude in self.amplitudes)
+
+    @property
     def most_likely_states(self) -> tuple[int, ...]:
         """Return states with the highest measurement probability."""
-        probabilities = tuple(amplitude * amplitude for amplitude in self.amplitudes)
+        probabilities = self.measurement_probabilities
         maximum = max(probabilities)
-        return tuple(index for index, probability in enumerate(probabilities)
-                     if math.isclose(probability, maximum, rel_tol=1e-12, abs_tol=1e-12))
+        return tuple(
+            index
+            for index, probability in enumerate(probabilities)
+            if math.isclose(
+                probability, maximum, rel_tol=1e-12, abs_tol=1e-12
+            )
+        )
 
 
-def sha256_prefix_bits(candidate: int, output_bits: int = 4) -> int:
+def sha256_prefix_bits(candidate: int, output_bits: int = 6) -> int:
     """Hash the ASCII label for candidate and return its first output_bits.
 
     The reduced output is only for a toy search space. It is not a replacement
@@ -49,11 +59,13 @@ def sha256_prefix_bits(candidate: int, output_bits: int = 4) -> int:
 
 
 def find_toy_preimages(
-    target: int, n_qubits: int, output_bits: int = 4
+    target: int, n_qubits: int, output_bits: int = 6
 ) -> tuple[int, ...]:
     """Classically enumerate matching inputs in the deliberately tiny domain."""
     if n_qubits < 1:
         raise ValueError("n_qubits must be at least 1")
+    if not 1 <= output_bits <= 256:
+        raise ValueError("output_bits must be between 1 and 256")
     if not 0 <= target < (1 << output_bits):
         raise ValueError("target does not fit in output_bits")
     return tuple(
@@ -61,6 +73,23 @@ def find_toy_preimages(
         for candidate in range(1 << n_qubits)
         if sha256_prefix_bits(candidate, output_bits) == target
     )
+
+
+def classical_bruteforce_search(
+    target: int, n_qubits: int, output_bits: int = 6
+) -> tuple[int | None, int]:
+    """Return the first matching candidate and number of sequential hash calls."""
+    if n_qubits < 1:
+        raise ValueError("n_qubits must be at least 1")
+    if not 1 <= output_bits <= 256:
+        raise ValueError("output_bits must be between 1 and 256")
+    if not 0 <= target < (1 << output_bits):
+        raise ValueError("target does not fit in output_bits")
+
+    for evaluations, candidate in enumerate(range(1 << n_qubits), start=1):
+        if sha256_prefix_bits(candidate, output_bits) == target:
+            return candidate, evaluations
+    return None, 1 << n_qubits
 
 
 def optimal_grover_iterations(search_space_size: int, solution_count: int) -> int:
@@ -125,9 +154,11 @@ def simulate_grover(
 
 
 def run_sha256_toy_experiment(
-    known_candidate: int = 14, n_qubits: int = 4, output_bits: int = 4
+    known_candidate: int = 14, n_qubits: int = 6, output_bits: int = 6
 ) -> GroverResult:
-    """Build a tiny SHA-256-derived target, enumerate it, then simulate Grover."""
+    """Build a six-qubit SHA-256-derived target, enumerate it, then simulate Grover."""
+    if n_qubits < 1:
+        raise ValueError("n_qubits must be at least 1")
     if not 0 <= known_candidate < (1 << n_qubits):
         raise ValueError("known_candidate must fit in the selected search space")
     target = sha256_prefix_bits(known_candidate, output_bits)
