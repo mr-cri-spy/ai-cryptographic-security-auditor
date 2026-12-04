@@ -1,5 +1,3 @@
-import math
-
 import pytest
 
 from cryptoaudit.grover_toy import (
@@ -11,8 +9,10 @@ from cryptoaudit.grover_toy import (
 
 
 def test_sha256_toy_hash_is_deterministic_and_bounded():
-    assert sha256_prefix_bits(14, 4) == sha256_prefix_bits(14, 4)
-    assert 0 <= sha256_prefix_bits(14, 4) < 16
+    first = sha256_prefix_bits(14, 4)
+    second = sha256_prefix_bits(14, 4)
+    assert first == second
+    assert 0 <= first < 16
 
 
 def test_known_toy_target_has_expected_preimage():
