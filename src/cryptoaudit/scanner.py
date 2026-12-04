@@ -1,9 +1,8 @@
-"""Small, read-only Python source scanner for selected crypto foot-guns.
+"""Read-only AST scanner for a deliberately small set of crypto foot-guns.
 
-This is an educational starter ruleset, not a comprehensive security scanner.
-It parses source without importing or executing the target code.
+The scanner parses source and never imports or executes the target program.
+Findings are potential indicators; human review is required.
 """
-
 from __future__ import annotations
 
 import ast
@@ -31,8 +30,8 @@ class Finding:
 RULES = {
     "CRYPTO001": "MD5 use",
     "CRYPTO002": "SHA-1 use",
-    "CRYPTO003": "Disabled TLS certificate verification",
-    "CRYPTO004": "Use of Python's random module for security-sensitive work",
+    "CRYPTO003": "Unverified TLS context creation",
+    "CRYPTO004": "Python random module import",
 }
 
 
@@ -48,12 +47,11 @@ def _source_files(target: Path) -> Iterable[Path]:
 
 
 def scan_file(path: Path, root: Path | None = None) -> list[Finding]:
-    """Scan one Python file using AST and conservative text checks."""
+    """Scan one Python file with AST rules; syntax/read errors are skipped."""
     try:
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return []
-
     try:
         tree = ast.parse(source, filename=str(path))
     except SyntaxError:
@@ -63,6 +61,15 @@ def scan_file(path: Path, root: Path | None = None) -> list[Finding]:
     lines = source.splitlines()
     findings: list[Finding] = []
 
+    def add(node: ast.AST, rule_id: str, title: str, severity: str,
+            description: str, recommendation: str) -> None:
+        line_no = getattr(node, "lineno", 1)
+        findings.append(Finding(
+            rule_id, title, severity, "potential", description, display_path, line_no,
+            lines[line_no - 1].strip() if 0 < line_no <= len(lines) else "",
+            recommendation,
+        ))
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             func = node.func
@@ -70,56 +77,32 @@ def scan_file(path: Path, root: Path | None = None) -> list[Finding]:
                 func.id if isinstance(func, ast.Name) else ""
             )
             if name == "md5":
-                findings.append(Finding(
-                    "CRYPTO001", "MD5 used", "medium", "potential",
-                    "MD5 is unsuitable for password hashing and collision-resistant security uses. "
-                    "Context matters: it may appear in non-security checksums.",
-                    display_path, node.lineno, lines[node.lineno - 1].strip(),
-                    "For passwords use a dedicated password-hashing scheme such as Argon2id. "
-                    "For integrity/security designs, choose a modern construction appropriate "
-                    "to the protocol.",
-                ))
+                add(node, "CRYPTO001", "MD5 used", "medium",
+                    "MD5 is unsuitable for password hashing and collision-resistant security uses; "
+                    "non-security checksums require context review.",
+                    "Use Argon2id for passwords and a modern, protocol-appropriate construction "
+                    "for security-sensitive hashing.")
             elif name == "sha1":
-                findings.append(Finding(
-                    "CRYPTO002", "SHA-1 used", "medium", "potential",
-                    "SHA-1 is deprecated for collision-resistant security applications. "
-                    "The risk depends on how it is used.",
-                    display_path, node.lineno, lines[node.lineno - 1].strip(),
-                    "Use SHA-256 or a suitable modern alternative where a cryptographic hash "
-                    "is required; follow the protocol's current guidance.",
-                ))
-            elif name == "urlopen" and any(
-                isinstance(keyword.value, ast.Constant) and keyword.value.value is False
-                for keyword in node.keywords if keyword.arg == "context"
-            ):
-                findings.append(Finding(
-                    "CRYPTO003", "Potentially disabled TLS verification", "high", "potential",
-                    "A context=False argument may disable normal TLS certificate verification "
-                    "in some APIs. Confirm the exact API and call context.",
-                    display_path, node.lineno, lines[node.lineno - 1].strip(),
-                    "Use the platform's default verified TLS context and validate certificates "
-                    "and hostnames.",
-                ))
+                add(node, "CRYPTO002", "SHA-1 used", "medium",
+                    "SHA-1 is deprecated for collision-resistant security applications; risk "
+                    "depends on the protocol and use.",
+                    "Use SHA-256 or another currently approved construction where appropriate.")
+            elif name == "_create_unverified_context":
+                add(node, "CRYPTO003", "Unverified TLS context created", "high",
+                    "ssl._create_unverified_context disables normal certificate verification "
+                    "when used for a TLS connection.",
+                    "Use the default verified TLS context and validate certificates and hostnames.")
 
-        if isinstance(node, ast.Import):
-            if any(alias.name == "random" for alias in node.names):
-                findings.append(Finding(
-                    "CRYPTO004", "random module imported", "low", "informational",
-                    "Python's random module is not suitable for cryptographic secrets. "
-                    "This import alone does not prove insecure use.",
-                    display_path, node.lineno, lines[node.lineno - 1].strip(),
-                    "Use the secrets module or a cryptographically secure random source "
-                    "for tokens, keys and security-sensitive values.",
-                ))
+        if isinstance(node, ast.Import) and any(alias.name == "random" for alias in node.names):
+            add(node, "CRYPTO004", "random module imported", "low",
+                "Python's random module is not suitable for cryptographic secrets; the import "
+                "alone does not prove security-sensitive use.",
+                "Use secrets or an approved cryptographically secure random source for secrets.")
         elif isinstance(node, ast.ImportFrom) and node.module == "random":
-            findings.append(Finding(
-                "CRYPTO004", "random module imported", "low", "informational",
-                "Python's random module is not suitable for cryptographic secrets. "
-                "This import alone does not prove insecure use.",
-                display_path, node.lineno, lines[node.lineno - 1].strip(),
-                "Use the secrets module or a cryptographically secure random source "
-                "for tokens, keys and security-sensitive values.",
-            ))
+            add(node, "CRYPTO004", "random module imported", "low",
+                "Python's random module is not suitable for cryptographic secrets; the import "
+                "alone does not prove security-sensitive use.",
+                "Use secrets or an approved cryptographically secure random source for secrets.")
 
     return findings
 
