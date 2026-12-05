@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 
 @dataclass(frozen=True)
@@ -93,12 +93,10 @@ def scan_file(path: Path, root: Path | None = None) -> list[Finding]:
                     "when used for a TLS connection.",
                     "Use the default verified TLS context and validate certificates and hostnames.")
 
-        if isinstance(node, ast.Import) and any(alias.name == "random" for alias in node.names):
-            add(node, "CRYPTO004", "random module imported", "low",
-                "Python's random module is not suitable for cryptographic secrets; the import "
-                "alone does not prove security-sensitive use.",
-                "Use secrets or an approved cryptographically secure random source for secrets.")
-        elif isinstance(node, ast.ImportFrom) and node.module == "random":
+        if (
+            isinstance(node, ast.Import)
+            and any(alias.name == "random" for alias in node.names)
+        ) or (isinstance(node, ast.ImportFrom) and node.module == "random"):
             add(node, "CRYPTO004", "random module imported", "low",
                 "Python's random module is not suitable for cryptographic secrets; the import "
                 "alone does not prove security-sensitive use.",
