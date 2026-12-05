@@ -6,9 +6,9 @@ Findings are potential indicators; human review is required.
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from collections.abc import Iterable
 
 
 @dataclass(frozen=True)
