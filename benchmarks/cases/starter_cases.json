@@ -44,8 +44,8 @@
       "label": "issue",
       "severity": "high",
       "scanner_rule": "CRYPTO003",
-      "snippet": "from urllib.request import urlopen\\nurlopen(url, context=False)",
-      "rationale": "This is a suspicious TLS configuration pattern and must be checked against the API semantics. Prefer normal certificate and hostname verification."
+      "snippet": "import ssl\\nfrom urllib.request import urlopen\\nurlopen(url, context=ssl._create_unverified_context())",
+      "rationale": "Explicitly creates an unverified TLS context, disabling normal certificate verification when used for the connection. Prefer a verified default SSL context."
     },
     {
       "id": "PY-TLS-002",
