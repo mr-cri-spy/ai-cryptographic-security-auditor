@@ -1,25 +1,22 @@
-"""Synthetic examples for scanner development. Never use these patterns in production."""
-
+"""Synthetic examples for scanner tests. Never use these patterns in production."""
 import hashlib
 import random
+import ssl
 from urllib.request import urlopen
 
 
 def weak_digest_for_demo(value: str) -> str:
-    # Deliberately insecure example: MD5 is not a password-hashing scheme.
     return hashlib.md5(value.encode()).hexdigest()
 
 
 def weak_legacy_digest_for_demo(value: str) -> str:
-    # Deliberately insecure in collision-sensitive security contexts.
     return hashlib.sha1(value.encode()).hexdigest()
 
 
 def insecure_tls_demo(url: str):
-    # Synthetic fixture. Do not copy into real applications.
-    return urlopen(url, context=False)
+    context = ssl._create_unverified_context()
+    return urlopen(url, context=context)
 
 
 def predictable_token_demo() -> int:
-    # random is not appropriate for secrets or authentication tokens.
     return random.randint(100000, 999999)
